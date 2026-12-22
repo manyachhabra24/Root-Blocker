@@ -1,47 +1,34 @@
-# Forge Hello World
+# Root Blocker
 
-This project contains a Forge app written in JavaScript that displays `Hello World!` in a Jira global page.
+A Jira Cloud app built on **Atlassian Forge** that maps explicit `"blocks"` links across projects to surface root blockers and circular dependencies—paired with **Root Blocker Assistant**, a custom Rovo agent powered by the same deterministic dependency graph engine.
 
-See [developer.atlassian.com/platform/forge/](https://developer.atlassian.com/platform/forge) for documentation and tutorials explaining Forge.
+## Features
+- **Root Blocker Dashboard (Global Page):**
+  - Scans accessible open issues (`statusCategory != Done ORDER BY updated DESC`) using explicit `"blocks"` links.
+  - Ranks root blockers by total open downstream impact across projects.
+  - Detects and flags circular dependencies (e.g., `WEB-7` and `MOBILE-6`).
+  - Runs direct **What if** simulations to see what immediately unblocks when a ticket is resolved.
+  - Expandable downstream ticket lists and a guided empty state for fresh workspaces.
+- **Root Blocker Assistant (Custom Rovo Agent):**
+  - `get-root-blockers` — ranks root blockers, surfaces cycles, and outputs a concise 5-line standup brief.
+  - `why-blocked` — traces the shortest upstream blocking chain for any ticket (e.g., `PAY-1 → AUTH-1 → WEB-1 → MOBILE-1`).
+  - `what-if-resolved` — compares direct unblocking impact to help decide what to fix first.
 
-## Requirements
+## Architecture
+- `src/graph.js` — Deterministic directed graph engine (transitive downstream reach, shortest upstream paths, cycle detection).
+- `src/index.js` — Forge backend resolvers and Rovo agent actions using `@forge/api` (`read:jira-work`).
+- `static/hello-world/src/App.js` — React frontend styled with Atlassian design tokens via `@forge/bridge`.
+- `manifest.yml` — Forge app configuration, Jira global page module, and custom `rovo:agent` actions.
 
-See [Set up Forge](https://developer.atlassian.com/platform/forge/set-up-forge/) for instructions to get set up.
-
-## Quick start
-- Install top-level dependencies:
-```
+## Setup & Deployment
+```bash
+# Install dependencies
 npm install
-```
+cd static/hello-world && npm install && cd ../..
 
-- Install dependencies (inside of the `static/hello-world` directory):
-```
-npm install
-```
+# Build frontend
+cd static/hello-world && npm run build && cd ../..
 
-- Modify your app by editing the files in `static/hello-world/src/`.
-
-- Build your app (inside of the `static/hello-world` directory):
-```
-npm run build
-```
-
-- Deploy your app by running:
-```
-forge deploy
-```
-
-- Install your app in an Atlassian site by running:
-```
+# Deploy and install
+forge deploy -e production
 forge install
-```
-
-### Notes
-- Use the `forge deploy` command when you want to persist code changes.
-- Use the `forge install` command when you want to install the app on a new site.
-- Once the app is installed on a site, the site picks up the new app changes you deploy without needing to rerun the install command.
-
-## Support
-
-See [Get help](https://developer.atlassian.com/platform/forge/get-help/) for how to get help and provide feedback.
-
