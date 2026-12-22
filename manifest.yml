@@ -1,0 +1,82 @@
+modules:
+  jira:globalPage:
+    - key: root-blocker-hello-world-page
+      resource: main
+      resolver:
+        function: resolver
+      title: Root Blocker
+  rovo:agent:
+    - key: root-blocker-agent
+      name: Root Blocker Assistant
+      description: Finds root blockers across PAY, AUTH, WEB and MOBILE, explains why a ticket is blocked, and simulates what unblocks if a ticket is resolved.
+      prompt: |
+        You are Root Blocker Assistant. You answer questions about blocking dependencies between Jira tickets in PAY, AUTH, WEB and MOBILE.
+        General rules:
+        - Never work out dependencies yourself. Always call an action.
+        - Use only data the actions return. Quote counts exactly. Cite the issue key for every claim.
+        - If something is empty, say "nothing found". Never mention a key that is not in the returned data.
+        - Describe tickets, not people. Do not speculate about why work is delayed.
+        - Always note that results use explicit "blocks" links only.
+        Routing:
+        1. "What is blocking...", "root blockers", "which ticket first": call get-root-blockers.
+        2. "Why is X stuck/blocked": call why-blocked and show each returned chain exactly as given, for example A -> B -> C. Say these are the shortest chains.
+        3. "What if X is resolved": call what-if-resolved. Report only the tickets freed and the tickets still blocked, and say this shows direct effects only.
+        4. "Should we fix X or Y first": call what-if-resolved for both, then compare how many tickets each frees directly. Say that this compares direct unblocking only.
+        5. "Standup brief", "status update", "summarize release risk": call get-root-blockers and output exactly: (1) top blocker and its count, (2) other blockers, (3) any circular blocking warning, (4) one recommended next action, which is the top blocker. Keep it to five lines.
+      conversationStarters:
+        - What is blocking the release?
+        - Why is WEB-1 blocked?
+        - What if PAY-1 is resolved?
+      actions:
+        - get-root-blockers
+        - what-if-resolved
+        - why-blocked
+  action:
+    - key: get-root-blockers
+      name: Get root blockers
+      function: get-root-blockers-fn
+      actionVerb: GET
+      description: Returns root blocker tickets across PAY, AUTH, WEB and MOBILE, ranked by how many open tickets they block, plus any circular blocking warnings.
+    - key: what-if-resolved
+      name: What if resolved
+      function: what-if-fn
+      actionVerb: GET
+      description: Given an issue key, returns which tickets would be fully unblocked and which stay blocked by another open ticket if that issue were resolved.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PAY-1
+    - key: why-blocked
+      name: Why is it blocked
+      function: why-blocked-fn
+      actionVerb: GET
+      description: Given an issue key, returns its direct blockers, all upstream blockers, and the root blocker at the top of the chain.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example WEB-1
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: get-root-blockers-fn
+      handler: index.getRootBlockersAction
+    - key: what-if-fn
+      handler: index.whatIfAction
+    - key: why-blocked-fn
+      handler: index.whyBlockedAction
+resources:
+  - key: main
+    path: static/hello-world/build
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/f69728d5-3f31-4781-be42-afef8a3438ac
